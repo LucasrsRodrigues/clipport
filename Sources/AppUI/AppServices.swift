@@ -42,14 +42,26 @@ public final class AppServices {
 
     /// Chamado a cada item guardado (pulso do ícone).
     public var onCapture: (() -> Void)?
+    /// Avisa que a lista mudou (item novo ou item que subiu para o topo).
+    public static let didChange = Notification.Name("app.clipport.didChange")
 
     @ObservationIgnored private var watcher: PasteboardWatcher!
     @ObservationIgnored private var resumeTimer: Timer?
     @ObservationIgnored private var retentionTimer: Timer?
 
     public static let retentionKey = "retention"
+    /// Quanto tempo o histórico fica guardado (padrão 1 mês). Itens em pinboard não expiram.
     public var retention: Retention {
-        Retention(rawValue: UserDefaults.standard.string(forKey: Self.retentionKey) ?? "") ?? .month
+        get {
+            access(keyPath: \.retention)
+            return Retention(rawValue: UserDefaults.standard.string(forKey: Self.retentionKey) ?? "") ?? .month
+        }
+        set {
+            withMutation(keyPath: \.retention) {
+                UserDefaults.standard.set(newValue.rawValue, forKey: Self.retentionKey)
+            }
+            applyRetention()
+        }
     }
 
     public init(store: ClipStore) {
@@ -77,6 +89,7 @@ public final class AppServices {
             try store.add(c)
             refreshCount()
             onCapture?()
+            NotificationCenter.default.post(name: Self.didChange, object: nil)
         } catch {
             lastError = "Não deu para guardar o item: \(error.localizedDescription)"
         }
@@ -117,20 +130,36 @@ public final class AppServices {
     }
 
     func applyRetention() {
-        if (try? store.applyRetention(retention)) ?? 0 > 0 { refreshCount() }
+        if (try? store.applyRetention(retention)) ?? 0 > 0 {
+            refreshCount()
+            NotificationCenter.default.post(name: Self.didChange, object: nil)
+        }
     }
 
-    /// Põe o item no pasteboard e cola no app da frente. Sem a permissão de Acessibilidade, o item
-    /// fica copiado (a pessoa cola com ⌘V) e o sistema mostra o pedido de permissão.
-    @discardableResult
-    public func paste(_ item: ClipItem, plain: Bool = false) async -> Bool {
+    /// Põe o item no pasteboard e o leva para o topo ("mover para o topo", padrão ligado).
+    public func copy(_ item: ClipItem, plain: Bool = false) {
         write(item, plain: plain)
         try? store.touch(item)
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    /// Copia e cola no app da frente. Sem a permissão de Acessibilidade, o item fica copiado
+    /// (a pessoa cola com ⌘V) e o sistema mostra o pedido de permissão uma vez.
+    @discardableResult
+    public func paste(_ item: ClipItem, plain: Bool = false) async -> Bool {
+        copy(item, plain: plain)
         guard PasteSender.isTrusted else {
-            PasteSender.requestTrust()
+            requestTrustOnce()
             return false
         }
         return await PasteSender.pasteCurrent(into: nil)
+    }
+
+    @ObservationIgnored private var askedTrust = false
+    public func requestTrustOnce() {
+        guard !askedTrust else { return }
+        askedTrust = true
+        PasteSender.requestTrust()
     }
 
     func write(_ item: ClipItem, plain: Bool) {

@@ -12,6 +12,9 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
     private var recents: [ClipItem] = []
     private var observer: Any?
 
+    /// "Abrir Clipport" (⇧⌘V).
+    public var openShelf: (() -> Void)?
+
     public init(services: AppServices) {
         self.services = services
         super.init()
@@ -76,8 +79,8 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(headerItem())
         menu.addItem(.separator())
 
-        // Prateleira e Pilha chegam nas Ondas 2 e 4.
-        menu.addItem(action("Abrir Clipport", symbol: "clipboard", key: "V", mods: [.command, .shift], enabled: false))
+        // A Pilha chega na Onda 4.
+        menu.addItem(action("Abrir Clipport", symbol: "clipboard", selector: #selector(openShelfChosen), key: "V", mods: [.command, .shift]))
         menu.addItem(action("Abrir Pilha", symbol: "square.stack.3d.up", key: "C", mods: [.command, .shift], enabled: false))
 
         recents = services.recent(limit: 5)
@@ -168,6 +171,11 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func pauseChosen(_ sender: NSMenuItem) {
         services.pause(AppServices.PauseOption.allCases[sender.tag])
+    }
+
+    @objc private func openShelfChosen() {
+        // Espera o menu fechar antes de mostrar o painel.
+        DispatchQueue.main.async { [weak self] in self?.openShelf?() }
     }
 
     @objc private func resume() { services.resume() }

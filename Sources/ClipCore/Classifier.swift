@@ -44,8 +44,12 @@ public enum Classifier {
         guard lines.count >= 2 else { return false }
         let markers = ["{", "}", ";", "=>", "->", "func ", "def ", "import ", "let ", "const ", "var ",
                        "return ", "class ", "</", "#include", "if (", "for (", "SELECT ", "console."]
+        // Comandos de terminal: "./script", "$ cmd", "git push", "swift build -c release"…
+        let shell = ["./", "$ ", "git ", "swift ", "npm ", "npx ", "yarn ", "pnpm ", "brew ", "cd ", "ls ", "sudo ",
+                     "docker ", "make ", "cargo ", "go ", "python3 ", "pip ", "curl ", "xcodebuild ", "chmod "]
         let hits = lines.filter { line in
             line.hasPrefix("    ") || line.hasPrefix("\t") || markers.contains(where: { line.contains($0) })
+                || shell.contains(where: { line.hasPrefix($0) })
         }.count
         return Double(hits) / Double(lines.count) >= 0.5
     }

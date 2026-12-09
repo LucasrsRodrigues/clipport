@@ -78,6 +78,8 @@ struct ClassifierTests {
     @Test func codigo() {
         #expect(kind("func oi() {\n    print(\"oi\")\n}") == .code)
         #expect(kind("SELECT *\nFROM itens;") == .code)
+        #expect(kind("swift build -c release\n./scripts/release.sh") == .code)
+        #expect(kind("Comprar pão\nLigar para a Ana") == .text)
         #expect(kind("Lista de compras\npão\nleite") == .text)
         #expect(kind("let x = 1") == .text) // uma linha só fica como texto
     }
