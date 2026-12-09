@@ -143,6 +143,11 @@ public final class AppServices {
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
+    /// Texto avulso (ex.: "Copiar como rgb()"), marcado como do Clipport.
+    public func copyText(_ text: String) {
+        PasteSender.write(string: text)
+    }
+
     /// Copia e cola no app da frente. Sem a permissão de Acessibilidade, o item fica copiado
     /// (a pessoa cola com ⌘V) e o sistema mostra o pedido de permissão uma vez.
     @discardableResult

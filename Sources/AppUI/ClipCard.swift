@@ -9,7 +9,14 @@ struct ClipCard: View {
     let store: ClipStore
     let index: Int?
     let selected: Bool
+    /// Na aba de um pinboard a meta diz "fixado · App" (Figma 03).
+    var pinnedContext = false
+    var renaming = false
+    var onRename: (String) -> Void = { _ in }
+    var onCancelRename: () -> Void = {}
     @State private var hovering = false
+    @State private var draft = ""
+    @FocusState private var titleFocused: Bool
 
     private var kind: KindStyle { KindStyle.of(item.kindRaw) }
     private var color: ColorValue? { item.kindRaw == "color" ? ColorValue(item.text) : nil }
@@ -54,17 +61,34 @@ struct ClipCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(kind.color)
                     .frame(width: 16, height: 16)
-                Text(CardInfo.title(item))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.cp.labelPrimary)
-                    .lineLimit(1)
+                if renaming {
+                    // Renomear (⌘R): ↩ salva, esc cancela; vazio volta ao título automático.
+                    TextField(CardInfo.title(item), text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold))
+                        .focused($titleFocused)
+                        .onSubmit { onRename(draft) }
+                        .onExitCommand(perform: onCancelRename)
+                        .padding(.horizontal, 4)
+                        .background(Color.cp.bgCard, in: RoundedRectangle(cornerRadius: 4))
+                        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.cp.focusRing, lineWidth: 1) }
+                        .onAppear {
+                            draft = item.title ?? ""
+                            DispatchQueue.main.async { titleFocused = true }
+                        }
+                } else {
+                    Text(CardInfo.title(item))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.cp.labelPrimary)
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 0)
                 if let icon = CardInfo.appIcon(item.sourceBundleID) {
                     Image(nsImage: icon).resizable().frame(width: 20, height: 20)
                 }
             }
             .frame(height: 20)
-            Text(CardInfo.meta(item))
+            Text(pinnedContext ? ["fixado", item.sourceAppName].compactMap { $0 }.joined(separator: " · ") : CardInfo.meta(item))
                 .font(.system(size: 10))
                 .foregroundStyle(Color.cp.labelSecondary)
                 .lineLimit(1)
@@ -167,8 +191,12 @@ struct ClipCard: View {
                                  ?? Color.cp.labelSecondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            if let pin = item.pinboard {
-                Circle().fill(PinColor.of(pin.colorRaw)).frame(width: 7, height: 7)
+            if item.isPinned {
+                HStack(spacing: 3) {
+                    ForEach(item.pinboards.sorted { $0.order < $1.order }.prefix(4), id: \.id) { pin in
+                        Circle().fill(PinColor.of(pin.colorRaw)).frame(width: 7, height: 7)
+                    }
+                }
             }
             if let index {
                 Text("⌘\(index)")

@@ -131,8 +131,8 @@ public final class ClipStore {
         guard let interval = policy.interval else { return 0 }
         let cutoff = now.addingTimeInterval(-interval)
         let old = try context.fetch(FetchDescriptor<ClipItem>(predicate: #Predicate {
-            $0.lastUsedAt < cutoff && $0.pinboard == nil
-        }))
+            $0.lastUsedAt < cutoff
+        })).filter { !$0.isPinned }
         for item in old {
             if let url = blobURL(for: item) { try? FileManager.default.removeItem(at: url) }
             try search.delete(id: item.id.uuidString)

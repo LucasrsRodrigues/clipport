@@ -29,6 +29,14 @@ targets:
         # Sem ícone no Dock: o app vive na barra de menus.
         LSUIElement: true
         NSHumanReadableCopyright: "© 2026 Clipport · GPL-3.0"
+        # Arrastar cartões para as abas e reordenar abas (só dentro do app).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.clipport.item-id
+            UTTypeDescription: Item do Clipport
+            UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: app.clipport.pinboard-id
+            UTTypeDescription: Pinboard do Clipport
+            UTTypeConformsTo: [public.data]
     entitlements:
       path: App/Clipport.entitlements
       properties: {}

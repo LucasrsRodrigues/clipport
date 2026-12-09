@@ -21,7 +21,10 @@ public final class ClipItem {
     /// Caminhos dos arquivos copiados (tipo arquivo).
     public var filePaths: [String]
     public var byteSize: Int
-    public var pinboard: Pinboard?
+    /// Um item pode estar em vários pinboards (pontos no rodapé do cartão).
+    public var pinboards: [Pinboard] = []
+
+    public var isPinned: Bool { !pinboards.isEmpty }
 
     public init(id: UUID = UUID(), kindRaw: String, text: String, sourceBundleID: String?, sourceAppName: String?,
                 date: Date, contentHash: String, blobName: String? = nil, filePaths: [String] = [], byteSize: Int) {
@@ -47,7 +50,10 @@ public final class Pinboard {
     /// Uma das 8 cores do Figma (pin/red … pin/gray).
     public var colorRaw: String
     public var order: Int
-    @Relationship(deleteRule: .nullify, inverse: \ClipItem.pinboard) public var items: [ClipItem]
+    @Relationship(deleteRule: .nullify, inverse: \ClipItem.pinboards) public var items: [ClipItem]
+
+    /// As 8 cores, na ordem do popover (Figma 03b).
+    public static let colors = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"]
 
     public init(name: String, colorRaw: String, order: Int) {
         self.id = UUID()

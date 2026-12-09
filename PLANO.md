@@ -30,7 +30,7 @@ Paste (pasteapp.io), com visual próprio. Regras de comportamento herdadas do pr
 | 0 | Provas: watcher sem CPU, Concealed ignorado, colar com certificado local, FTS5 com 10 mil | ✅ 08 dez 2026 (`Phase0/README.md`); falta só copiar no Keyport real com o Lab aberto |
 | 1 Fundação | Pacotes, Store, Search, tokens, ícone, app na barra de menu | ✅ 08 dez 2026: tokens gerados do Figma, marca (ícone, barra, banner, .dmg), Store SwiftData + blobs + retenção, menu da barra com recentes ⌘1–5, pausa e ignorar a próxima; `./build.sh` |
 | 2 Captura e prateleira | Tipos, cartões, prateleira ⇧⌘V, colar ↩/⇧↩/⌘1–9, retenção | ✅ 09 dez 2026: painel não ativante na borda de baixo, 6 cartões do Figma (claro/escuro), busca FTS ao digitar, ← → ⌘↑ ⌘↓ ↩ ⇧↩ ⌘1–9 esc, arrastar para outro app, retenção no menu “…”; `--demo` abre o histórico de exemplo do Figma |
-| 3 Organizar | Busca + filtros, pinboards, menu de contexto, Quick Look, editar/renomear | |
+| 3 Organizar | Busca + tokens de filtro, pinboards, menu de contexto, Quick Look, editar/renomear | ✅ 09 dez 2026: fichas de filtro (popover e tipo:/app:/pin:/data: + Tab), abas de pinboard (⌘← ⌘→, ⇧⌘N, arrastar cartão para fixar, arrastar aba para reordenar), item em vários pinboards, menu de contexto da tela 03, Quick Look (Espaço), editar ⌘E (item novo no topo), renomear ⌘R, excluir ⌘⌫ com ⌘Z por 10 s. OCR, girar e Ferramentas de Escrita ficam para a v1 |
 | 4 Pilha | Painel, ⌘V em sequência, colar tudo, inverter, texto simples | |
 | 5 Ajustes e polimento | Ajustes, primeira abertura, estados, release v1.0.0 | |
 | v1 | OCR, girar imagem, Writing Tools, App Intents/Spotlight, prévia de links | |
@@ -44,7 +44,7 @@ Já existem: `ClipCore` (watcher, tipos, hash, privacidade), `Search`, `Paste`, 
 
 ```bash
 ./build.sh && open build.noindex/Build/Products/Debug/Clipport.app   # assina com o certificado local
-swift test                                                          # 23 testes
+swift test                                                          # 26 testes
 open build.noindex/Build/Products/Debug/Clipport.app --args --demo --appearance dark   # histórico do Figma, em memória
 ```
 

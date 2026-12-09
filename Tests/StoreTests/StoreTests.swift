@@ -62,7 +62,7 @@ struct StoreTests {
         try s.add(capture("novo", at: now))
         let board = Pinboard(name: "Trabalho", colorRaw: "blue", order: 0)
         s.context.insert(board)
-        try #require(try s.search("fixado").first).pinboard = board
+        try #require(try s.search("fixado").first).pinboards = [board]
         #expect(try s.applyRetention(.month, now: now) == 1)
         #expect(Set(try s.recent(limit: 10).map(\.text)) == ["fixado", "novo"])
         #expect(try s.search("velho").isEmpty)
@@ -79,5 +79,54 @@ struct StoreTests {
         let s2 = try ClipStore(directory: dir)
         #expect(try s2.recent().map(\.text) == ["guardado"])
         #expect(try s2.search("guard").count == 1)
+    }
+
+    @Test func pinboardsMuitosParaMuitos() throws {
+        let s = try ClipStore(directory: nil)
+        try s.add(capture("resposta padrão"))
+        let item = try #require(try s.recent(limit: 1).first)
+        let work = try s.createPinboard(name: " Trabalho ", colorRaw: try s.suggestedPinboardColor())
+        #expect(work.name == "Trabalho" && work.colorRaw == "red")
+        #expect(try s.suggestedPinboardColor() == "orange")
+        let ideas = try s.createPinboard(name: "Ideias", colorRaw: "yellow")
+        try s.pin(item, to: work)
+        try s.pin(item, to: ideas)
+        try s.pin(item, to: ideas)
+        #expect(item.pinboards.count == 2)
+        #expect(try s.items(in: work).map(\.text) == ["resposta padrão"])
+        try s.movePinboard(ideas, to: 0)
+        #expect(try s.pinboards().map(\.name) == ["Ideias", "Trabalho"])
+        try s.unpin(item, from: work)
+        #expect(try s.items(in: work).isEmpty)
+        try s.deletePinboard(ideas)
+        #expect(try s.recent(limit: 5).count == 1)
+        #expect(try s.pinboards().map(\.order) == [0])
+    }
+
+    @Test func filtrosCombinados() throws {
+        let s = try ClipStore(directory: nil)
+        let now = Date()
+        try s.add(capture("fatura de novembro", app: "Mail", at: now.addingTimeInterval(-86_400 * 2)))
+        try s.add(capture("https://banco.exemplo.com/fatura", kind: .link, app: "Safari", at: now.addingTimeInterval(-86_400 * 12)))
+        try s.add(capture("lista do mercado", app: "Notas", at: now))
+        #expect(try s.items(matching: "fatura").count == 2)
+        #expect(try s.items(matching: "fatura", filter: .init(kinds: ["link"])).map(\.kindRaw) == ["link"])
+        #expect(try s.items(filter: .init(apps: ["Mail", "Notas"])).count == 2)
+        #expect(try s.items(filter: .init(date: .week), now: now).count == 2)
+        #expect(try s.items(filter: .init(date: .today), now: now).map(\.text) == ["lista do mercado"])
+        #expect(try s.sourceApps().count == 3)
+    }
+
+    @Test func renomearEEditar() throws {
+        let s = try ClipStore(directory: nil)
+        try s.add(capture("Reunião às 15h"))
+        let item = try #require(try s.recent(limit: 1).first)
+        try s.rename(item, to: "Reunião de design")
+        #expect(try s.search("design").first?.id == item.id)
+        try s.rename(item, to: "  ")
+        #expect(item.title == nil)
+        let copy = try s.addEdited(from: item, text: "Reunião às 16h", title: "Remarcada")
+        #expect(try s.recent(limit: 2).map(\.id) == [copy.id, item.id])
+        #expect(copy.title == "Remarcada" && item.text == "Reunião às 15h")
     }
 }

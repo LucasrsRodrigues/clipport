@@ -28,5 +28,28 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Clipport · GPL-3.0</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Item do Clipport</string>
+			<key>UTTypeIdentifier</key>
+			<string>app.clipport.item-id</string>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Pinboard do Clipport</string>
+			<key>UTTypeIdentifier</key>
+			<string>app.clipport.pinboard-id</string>
+		</dict>
+	</array>
 </dict>
 </plist>

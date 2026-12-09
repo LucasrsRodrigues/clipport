@@ -33,7 +33,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             if !GlobalHotKeys.shared.register(1, .shelf, handler: { [weak shelf] in shelf?.toggle() }) {
                 NSLog("Clipport: ⇧⌘V já está em uso por outro app")
             }
-            if demo { shelf.show() }
+            if demo {
+                shelf.show()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { shelf.applyDemo(args) }
+            }
         } catch {
             let alert = NSAlert()
             alert.messageText = "O Clipport não conseguiu abrir o histórico"

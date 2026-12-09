@@ -30,6 +30,15 @@ enum DemoData {
                                                     date: now.addingTimeInterval(-ago * 60))
             try store.add(capture)
         }
+        // Pinboards da tela 03.
+        let boards = try [("Trabalho", "blue"), ("Ideias", "yellow"), ("Links úteis", "green"), ("Snippets", "purple")]
+            .map { try store.createPinboard(name: $0.0, colorRaw: $0.1) }
+        let recent = try store.recent(limit: 10)
+        func item(_ kind: String) -> ClipItem? { recent.first { $0.kindRaw == kind } }
+        if let t = item("text") { try store.pin(t, to: boards[0]) }
+        if let l = item("link") { try store.pin(l, to: boards[2]) }
+        if let c = item("code") { try store.pin(c, to: boards[0]); try store.pin(c, to: boards[1]) }
+        if let k = item("color") { try store.pin(k, to: boards[0]) }
     }
 
     private static func snap(_ text: String? = nil, files: [URL] = [], image: Data? = nil,

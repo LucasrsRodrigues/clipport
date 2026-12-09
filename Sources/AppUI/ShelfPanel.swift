@@ -23,12 +23,16 @@ final class ShelfWindow: NSPanel {
 /// Abre, fecha e cuida do teclado da prateleira.
 @MainActor
 public final class ShelfController: NSObject, NSWindowDelegate {
+    static let saveEditor = Notification.Name("app.clipport.saveEditor")
+
     private let services: AppServices
     private let model: ShelfModel
     private let panel: ShelfWindow
     private weak var searchField: NSTextField?
     private var hideTask: Task<Void, Never>?
     private var changeObserver: Any?
+    /// Área da tela onde a prateleira está (para crescer quando abre uma camada).
+    private var area: NSRect = .zero
 
     public var isVisible: Bool { panel.isVisible && model.presented }
 
@@ -51,15 +55,17 @@ public final class ShelfController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.keyHandler = { [weak self] e in self?.handleKey(e) ?? false }
 
-        let host = NSHostingView(rootView: ShelfView(model: model) { [weak self] f in self?.searchField = f })
+        let host = NSHostingView(rootView: ShelfRoot(model: model) { [weak self] f in self?.searchField = f })
         host.sizingOptions = []
         panel.contentView = host
 
         model.onPaste = { [weak self] item, plain in self?.paste(item, plain: plain) }
+        model.onOverlayChange = { [weak self] open in self?.layout(overlay: open) }
+        model.focusSearch = { [weak self] in self?.focusSearch() }
         changeObserver = NotificationCenter.default.addObserver(
             forName: AppServices.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.panel.isVisible else { return }
+                guard let self, self.panel.isVisible, self.model.renaming == nil else { return }
                 self.model.reload(animated: true)
             }
         }
@@ -67,35 +73,68 @@ public final class ShelfController: NSObject, NSWindowDelegate {
 
     public func toggle() { isVisible ? hide() : show() }
 
+    /// Só para conferir o visual: `--tab Trabalho`, `--overlay filters|pinboard|quicklook|editor|confirm|menu`,
+    /// `--select N`, `--query texto`.
+    public func applyDemo(_ args: [String]) {
+        func value(_ flag: String) -> String? {
+            args.firstIndex(of: flag).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+        }
+        if let name = value("--tab"), let board = model.pinboards.first(where: { $0.name == name }) { model.selectTab(board.id) }
+        if let q = value("--query") { model.query = q }
+        if let n = value("--select").flatMap(Int.init), model.items.indices.contains(n) { model.selection = model.items[n].id }
+        switch value("--overlay") {
+        case "filters": model.filter.date = .month; model.overlay = .filters
+        case "pinboard": model.overlay = .pinboardEditor(editing: nil)
+        case "quicklook": model.overlay = .quickLook
+        case "editor": if let item = model.selectedItem { model.startEdit(item) }
+        case "confirm": if let item = model.selectedItem { model.requestDelete(item) }
+        case "rename": if let item = model.selectedItem { model.startRename(item) }
+        default: break
+        }
+    }
+
     /// Na tela do cursor, presa à borda de baixo com 16 pt de margem.
     public func show() {
         hideTask?.cancel()
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let area = screen?.visibleFrame else { return }
-        let margin: CGFloat = 16
-        panel.setFrame(NSRect(x: area.minX + margin, y: area.minY + margin,
-                              width: area.width - 2 * margin, height: CP.sizeShelfH), display: false)
-        model.query = ""
+        guard let visible = screen?.visibleFrame else { return }
+        area = visible
+        model.overlay = nil
+        model.renaming = nil
+        model.clearToast()
+        layout(overlay: false)
+        model.clearSearch()
+        model.refreshApps()
         model.reload()
         model.selection = model.items.first?.id
-        model.toast = nil
         model.presented = false
         panel.orderFrontRegardless()
         panel.makeKey()
-        if let searchField { panel.makeFirstResponder(searchField) }
+        focusSearch()
         DispatchQueue.main.async { [model] in
             withAnimation(Motion.shelfIn) { model.presented = true }
         }
     }
 
+    /// Sem camada: só a prateleira (316 pt). Com camada: cresce para cima, até 480 pt + folga.
+    private func layout(overlay: Bool) {
+        let margin: CGFloat = 16
+        let room = overlay ? min(520, area.height - CP.sizeShelfH - 2 * margin) : 0
+        panel.setFrame(NSRect(x: area.minX + margin, y: area.minY + margin,
+                              width: area.width - 2 * margin, height: CP.sizeShelfH + max(room, 0)), display: true)
+    }
+
     public func hide(animated: Bool = true) {
         guard panel.isVisible else { return }
+        model.renaming = nil
         if !animated {
+            model.overlay = nil
             model.presented = false
             panel.orderOut(nil)
             return
         }
+        model.overlay = nil
         withAnimation(Motion.shelfOut) { model.presented = false }
         hideTask?.cancel()
         hideTask = Task { [weak self] in
@@ -105,7 +144,13 @@ public final class ShelfController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Clique fora fecha.
+    private func focusSearch() {
+        guard let searchField else { return }
+        panel.makeFirstResponder(searchField)
+        searchField.currentEditor()?.selectedRange = NSRange(location: searchField.stringValue.count, length: 0)
+    }
+
+    /// Clique fora fecha (o menu de contexto não tira o foco do painel).
     public func windowDidResignKey(_ notification: Notification) {
         if model.presented { hide() }
     }
@@ -128,7 +173,7 @@ public final class ShelfController: NSObject, NSWindowDelegate {
         }
     }
 
-    // MARK: - Teclado (Figma 01 [2] e [3])
+    // MARK: - Teclado (Figma 01 [2], 02 [4], 03, 05)
 
     private static let digitKeys: [UInt16: Int] = [
         UInt16(kVK_ANSI_1): 0, UInt16(kVK_ANSI_2): 1, UInt16(kVK_ANSI_3): 2, UInt16(kVK_ANSI_4): 3,
@@ -140,29 +185,88 @@ public final class ShelfController: NSObject, NSWindowDelegate {
         let mods = e.modifierFlags.intersection([.command, .shift, .option, .control])
         let cmd = mods.contains(.command)
         let shift = mods.contains(.shift)
-        switch Int(e.keyCode) {
+        let key = Int(e.keyCode)
+
+        // Campos de texto abertos (renomear, novo pinboard, editor, confirmação): só esc e salvar.
+        if model.renaming != nil {
+            if key == kVK_Escape { model.cancelRename(); return true }
+            return false
+        }
+        switch model.overlay {
+        case .pinboardEditor, .confirm:
+            if key == kVK_Escape { model.overlay = nil; focusSearch(); return true }
+            if case .confirm(let c) = model.overlay, key == kVK_Return { model.confirm(c); return true }
+            return false
+        case .editor:
+            if key == kVK_Escape { model.overlay = nil; focusSearch(); return true }
+            if cmd, key == kVK_ANSI_S || key == kVK_Return {
+                NotificationCenter.default.post(name: Self.saveEditor, object: nil)
+                return true
+            }
+            return false
+        case .quickLook:
+            return handleQuickLookKey(key, cmd: cmd, shift: shift)
+        case .filters, nil:
+            break
+        }
+
+        switch key {
         case kVK_Escape:
-            hide()
+            // Esc fecha a camada, depois limpa a busca, depois fecha a prateleira (Figma 02 [1]).
+            if model.overlay != nil { model.overlay = nil }
+            else if model.isSearching { model.clearSearch() }
+            else { hide() }
         case kVK_LeftArrow:
-            if cmd { return true } // trocar de pinboard: Onda 3
-            model.move(-1)
+            if cmd { model.switchTab(-1) } else { model.move(-1) }
         case kVK_RightArrow:
-            if cmd { return true }
-            model.move(1)
+            if cmd { model.switchTab(1) } else { model.move(1) }
         case kVK_UpArrow where cmd, kVK_Home:
             model.selectEdge(last: false)
         case kVK_DownArrow where cmd, kVK_End:
             model.selectEdge(last: true)
         case kVK_Return, kVK_ANSI_KeypadEnter:
             model.pasteSelected(plain: shift)
+        case kVK_Space where !cmd && model.query.isEmpty:
+            if model.selectedItem != nil { model.overlay = .quickLook }
+        case kVK_Tab:
+            model.completion?.apply()
+        case kVK_Delete where !cmd:
+            // ⌫ com o campo vazio tira a última ficha de filtro.
+            if model.query.isEmpty, model.removeLastToken() { return true }
+            return false
+        case kVK_Delete where cmd:
+            if let item = model.selectedItem { model.requestDelete(item) }
         case kVK_ANSI_F where cmd:
-            if let searchField { panel.makeFirstResponder(searchField); searchField.selectText(nil) }
+            focusSearch()
+            searchField?.selectText(nil)
+        case kVK_ANSI_N where cmd && shift:
+            model.overlay = .pinboardEditor(editing: nil)
+        case kVK_ANSI_E where cmd:
+            if let item = model.selectedItem { model.startEdit(item) }
+        case kVK_ANSI_R where cmd:
+            if let item = model.selectedItem { model.startRename(item) }
+        case kVK_ANSI_O where cmd:
+            if let item = model.selectedItem, ShelfModel.canOpen(item) { model.open(item) }
+        case kVK_ANSI_C where cmd && mods.contains(.option):
+            if let item = model.selectedItem, item.kindRaw == "color" { model.copyRGB(item) }
+        case kVK_ANSI_C where cmd:
+            // Com texto marcado na busca, ⌘C copia o texto; senão, o cartão.
+            if let editor = searchField?.currentEditor(), editor.selectedRange.length > 0 { return false }
+            if let item = model.selectedItem { model.copy(item) }
+        case kVK_ANSI_Z where cmd && !shift:
+            if !model.undoDelete() { return false }
+        case kVK_ANSI_G where cmd:
+            // Limpa a busca e mostra o item no histórico, com a seleção nele.
+            let keep = model.selection
+            model.selectTab(nil)
+            model.clearSearch()
+            model.selection = keep
         default:
             if cmd, let i = Self.digitKeys[e.keyCode] {
                 model.paste(index: i, plain: shift)
                 return true
             }
-            // Qualquer letra vai para a busca (o campo já tem o foco quando a prateleira abre).
+            // Qualquer letra vai para a busca.
             if let searchField, panel.firstResponder !== searchField.currentEditor() {
                 panel.makeFirstResponder(searchField)
             }
@@ -170,5 +274,21 @@ public final class ShelfController: NSObject, NSWindowDelegate {
         }
         return true
     }
-}
 
+    /// Quick Look: Espaço/esc fecha, ← → troca de cartão, ↩ cola, ⌘C copia, ⌘E edita.
+    private func handleQuickLookKey(_ key: Int, cmd: Bool, shift: Bool) -> Bool {
+        switch key {
+        case kVK_Space, kVK_Escape:
+            model.overlay = nil
+            focusSearch()
+        case kVK_LeftArrow: model.move(-1)
+        case kVK_RightArrow: model.move(1)
+        case kVK_Return, kVK_ANSI_KeypadEnter: model.pasteSelected(plain: shift)
+        case kVK_ANSI_C where cmd: if let item = model.selectedItem { model.copy(item) }
+        case kVK_ANSI_E where cmd: if let item = model.selectedItem { model.startEdit(item) }
+        case kVK_ANSI_O where cmd: if let item = model.selectedItem, ShelfModel.canOpen(item) { model.open(item) }
+        default: return !cmd
+        }
+        return true
+    }
+}
