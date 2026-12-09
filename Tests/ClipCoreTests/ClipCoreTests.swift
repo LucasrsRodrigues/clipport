@@ -99,3 +99,39 @@ struct ClassifierTests {
         #expect(a != c)
     }
 }
+
+private struct Entry: Identifiable, Equatable {
+    let id: Int
+    let text: String
+}
+
+@Suite("Pilha")
+struct PasteStackTests {
+    private func stack(_ texts: String...) -> PasteStack<Entry> {
+        PasteStack(texts.enumerated().map { Entry(id: $0.offset, text: $0.element) })
+    }
+
+    @Test func colaEmOrdem() {
+        var s = stack("Ana Souza", "Rua das Flores, 120", "São Paulo, SP")
+        #expect(s.advance()?.text == "Ana Souza")
+        #expect(s.next?.text == "Rua das Flores, 120")
+        s.append(Entry(id: 9, text: "01310-100"))
+        #expect(s.items.map(\.text) == ["Rua das Flores, 120", "São Paulo, SP", "01310-100"])
+        s.advance(); s.advance(); s.advance()
+        #expect(s.isEmpty && s.advance() == nil)
+    }
+
+    @Test func inverterRemoverMover() {
+        var s = stack("a", "b", "c", "d")
+        s.reverse()
+        #expect(s.items.map(\.text) == ["d", "c", "b", "a"])
+        s.remove(id: 2)
+        #expect(s.items.map(\.text) == ["d", "b", "a"])
+        s.move(from: [0], to: 3)
+        #expect(s.items.map(\.text) == ["b", "a", "d"])
+        s.move(from: [2], to: 0)
+        #expect(s.items.map(\.text) == ["d", "b", "a"])
+        s.move(from: [0, 1], to: 3)
+        #expect(s.items.map(\.text) == ["a", "d", "b"])
+    }
+}

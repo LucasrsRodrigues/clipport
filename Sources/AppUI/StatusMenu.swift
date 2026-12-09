@@ -14,6 +14,8 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
 
     /// "Abrir Clipport" (⇧⌘V).
     public var openShelf: (() -> Void)?
+    /// "Abrir Pilha" (⇧⌘C).
+    public var openStack: (() -> Void)?
 
     public init(services: AppServices) {
         self.services = services
@@ -79,9 +81,8 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(headerItem())
         menu.addItem(.separator())
 
-        // A Pilha chega na Onda 4.
         menu.addItem(action("Abrir Clipport", symbol: "clipboard", selector: #selector(openShelfChosen), key: "V", mods: [.command, .shift]))
-        menu.addItem(action("Abrir Pilha", symbol: "square.stack.3d.up", key: "C", mods: [.command, .shift], enabled: false))
+        menu.addItem(action("Abrir Pilha", symbol: "square.stack.3d.up", selector: #selector(openStackChosen), key: "C", mods: [.command, .shift]))
 
         recents = services.recent(limit: 5)
         menu.addItem(.separator())
@@ -176,6 +177,10 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
     @objc private func openShelfChosen() {
         // Espera o menu fechar antes de mostrar o painel.
         DispatchQueue.main.async { [weak self] in self?.openShelf?() }
+    }
+
+    @objc private func openStackChosen() {
+        DispatchQueue.main.async { [weak self] in self?.openStack?() }
     }
 
     @objc private func resume() { services.resume() }

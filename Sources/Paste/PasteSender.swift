@@ -31,10 +31,14 @@ public enum PasteSender {
         }
     }
 
+    /// Hora do último ⌘V enviado pelo próprio Clipport (a Pilha não conta esse como colado pela pessoa).
+    public private(set) static var lastSyntheticPaste: Date = .distantPast
+
     /// Manda ⌘V. Devolve false sem a permissão (o chamador mostra o aviso do Figma).
     @discardableResult
     public static func sendCommandV() -> Bool {
         guard isTrusted else { return false }
+        lastSyntheticPaste = Date()
         let source = CGEventSource(stateID: .combinedSessionState)
         let key = CGKeyCode(kVK_ANSI_V)
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),

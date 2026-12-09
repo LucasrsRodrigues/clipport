@@ -165,6 +165,13 @@ extension ClipStore {
         return item
     }
 
+    /// O item guardado com este hash (a captura que acabou de entrar).
+    public func item(withHash hash: String) throws -> ClipItem? {
+        var d = FetchDescriptor<ClipItem>(predicate: #Predicate { $0.contentHash == hash })
+        d.fetchLimit = 1
+        return try context.fetch(d).first
+    }
+
     func reindex(_ item: ClipItem) throws {
         try search.upsert(.init(id: item.id.uuidString, text: item.text + " " + item.filePaths.joined(separator: " "),
                                 title: item.title ?? "", app: item.sourceAppName ?? "", kind: item.kindRaw))

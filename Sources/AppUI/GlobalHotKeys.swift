@@ -13,6 +13,10 @@ final class GlobalHotKeys {
         let modifiers: UInt32
         /// ⇧⌘V abre a prateleira (Figma 01 [1]).
         static let shelf = Combo(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(cmdKey | shiftKey))
+        /// ⇧⌘C abre a Pilha (Figma 04 [1]).
+        static let stack = Combo(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(cmdKey | shiftKey))
+        /// ⌃⌥⌘V cola a Pilha inteira (Figma 04 [3]); só registrado com a Pilha aberta.
+        static let pasteAll = Combo(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(cmdKey | optionKey | controlKey))
 
         /// Converte um NSEvent de tecla (gravador de atalho). Exige ⌘, ⌃ ou ⌥.
         static func from(_ event: NSEvent) -> Combo? {

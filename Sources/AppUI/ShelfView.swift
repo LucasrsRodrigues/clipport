@@ -143,13 +143,11 @@ struct ShelfView: View {
                     .font(.system(size: 11)).foregroundStyle(Color.cp.labelSecondary)
                     .fixedSize()
             }
-            Button {} label: {
+            Button { model.onOpenStack?() } label: {
                 Label("Pilha", systemImage: "square.stack.3d.up").font(.system(size: 12, weight: .medium))
             }
             .buttonStyle(ShelfButtonStyle(filled: true))
-            .disabled(true)
-            .opacity(0.5)
-            .help("A Pilha chega numa próxima versão")
+            .help("Abrir a Pilha (⇧⌘C)")
             moreMenu
         }
         .padding(EdgeInsets(top: 14, leading: 16, bottom: 6, trailing: 16))
@@ -334,7 +332,8 @@ struct CardMenu: View {
             Button("Novo pinboard…", systemImage: "plus") { model.overlay = .pinboardEditor(editing: nil) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
         }
-        Button("Adicionar à Pilha", systemImage: "square.stack.3d.up") {}.disabled(true)
+        Button("Adicionar à Pilha", systemImage: "square.stack.3d.up") { model.addToStack(item) }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
         Divider()
         if let board = model.currentPinboard {
             Button("Desafixar de \(board.name)") { model.unpinFromCurrent(item) }

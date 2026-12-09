@@ -73,6 +73,18 @@ public final class ShelfController: NSObject, NSWindowDelegate {
 
     public func toggle() { isVisible ? hide() : show() }
 
+    /// Com a prateleira aberta, ⇧⌘C adiciona o cartão selecionado à Pilha.
+    public func addSelectedToStack() -> Bool {
+        guard isVisible, let item = model.selectedItem else { return false }
+        model.addToStack(item)
+        return true
+    }
+
+    public func connectStack(_ stack: StackController) {
+        model.onOpenStack = { [weak stack] in stack?.open(byHotkey: false) }
+        model.onAddToStack = { [weak stack] item in stack?.add(item) }
+    }
+
     /// Só para conferir o visual: `--tab Trabalho`, `--overlay filters|pinboard|quicklook|editor|confirm|menu`,
     /// `--select N`, `--query texto`.
     public func applyDemo(_ args: [String]) {

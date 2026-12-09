@@ -42,6 +42,8 @@ public final class AppServices {
 
     /// Chamado a cada item guardado (pulso do ícone).
     public var onCapture: (() -> Void)?
+    /// Item que acabou de entrar (a Pilha aberta o põe no fim).
+    @ObservationIgnored public var onCapturedItem: ((ClipItem) -> Void)?
     /// Avisa que a lista mudou (item novo ou item que subiu para o topo).
     public static let didChange = Notification.Name("app.clipport.didChange")
 
@@ -89,6 +91,7 @@ public final class AppServices {
             try store.add(c)
             refreshCount()
             onCapture?()
+            if let item = try? store.item(withHash: c.hash) { onCapturedItem?(item) }
             NotificationCenter.default.post(name: Self.didChange, object: nil)
         } catch {
             lastError = "Não deu para guardar o item: \(error.localizedDescription)"

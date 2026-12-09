@@ -58,6 +58,9 @@ final class ShelfModel {
     }
 
     @ObservationIgnored var onPaste: ((ClipItem, Bool) -> Void)?
+    /// Pilha (Onda 4): abrir pelo botão e adicionar pelo menu do cartão / ⇧⌘C.
+    @ObservationIgnored var onOpenStack: (() -> Void)?
+    @ObservationIgnored var onAddToStack: ((ClipItem) -> Void)?
     @ObservationIgnored var onOverlayChange: ((Bool) -> Void)?
     @ObservationIgnored var focusSearch: (() -> Void)?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
@@ -167,6 +170,11 @@ final class ShelfModel {
         guard items.indices.contains(index) else { return }
         selection = items[index].id
         onPaste?(items[index], plain)
+    }
+
+    func addToStack(_ item: ClipItem) {
+        onAddToStack?(item)
+        showToast("Na Pilha: \(StackModel.label(item))")
     }
 
     func copy(_ item: ClipItem) {
