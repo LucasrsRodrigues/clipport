@@ -9,7 +9,7 @@ Rodado em 08 dez 2026 · MacBook Pro M4 Pro · macOS 27.2.1 · Xcode 27.2.
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-cd ~/Developer/playground/clipport && swift test          # 17 testes (privacidade, tipos, busca)
+cd ~/Developer/ports/clipport && swift test          # 17 testes (privacidade, tipos, busca)
 cd Phase0 && swift build -c release
 .build/release/clip conceal-test                          # usa a área de transferência e devolve o texto no fim
 .build/release/clip watch 30
