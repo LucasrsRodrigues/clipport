@@ -199,7 +199,7 @@ struct ClipCard: View {
                 }
             }
             if let index {
-                Text("⌘\(index)")
+                Text("\(Prefs.quickSymbol)\(index)")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Color.cp.labelSecondary)
                     .padding(EdgeInsets(top: 1, leading: 5, bottom: 1, trailing: 5))

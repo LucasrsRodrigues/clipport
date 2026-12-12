@@ -26,6 +26,7 @@ final class ShelfModel {
     struct Toast: Equatable {
         let text: String
         var undo = false
+        var symbol: String? = nil
     }
 
     let services: AppServices
@@ -60,6 +61,7 @@ final class ShelfModel {
     @ObservationIgnored var onPaste: ((ClipItem, Bool) -> Void)?
     /// Pilha (Onda 4): abrir pelo botão e adicionar pelo menu do cartão / ⇧⌘C.
     @ObservationIgnored var onOpenStack: (() -> Void)?
+    @ObservationIgnored var onOpenSettings: (() -> Void)?
     @ObservationIgnored var onAddToStack: ((ClipItem) -> Void)?
     @ObservationIgnored var onOverlayChange: ((Bool) -> Void)?
     @ObservationIgnored var focusSearch: (() -> Void)?
@@ -402,9 +404,9 @@ final class ShelfModel {
 
     // MARK: - Aviso
 
-    func showToast(_ text: String, undo: Bool = false, hold: Duration = Motion.toastHold) {
+    func showToast(_ text: String, undo: Bool = false, symbol: String? = nil, hold: Duration = Motion.toastHold) {
         toastTask?.cancel()
-        withAnimation(Motion.toastIn) { toast = Toast(text: text, undo: undo) }
+        withAnimation(Motion.toastIn) { toast = Toast(text: text, undo: undo, symbol: symbol) }
         toastTask = Task { [weak self] in
             try? await Task.sleep(for: hold)
             guard !Task.isCancelled else { return }

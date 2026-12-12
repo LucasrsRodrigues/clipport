@@ -8,12 +8,16 @@ import SwiftData
 @MainActor
 public final class ClipStore {
     /// Limite por item (sugestão do Figma, ainda em aberto na página 01). Acima disso o item não entra.
-    public static let maxItemBytes = 50 * 1024 * 1024
+    public static let defaultMaxItemBytes = 50 * 1024 * 1024
+    /// Itens maiores não entram (Ajustes → Geral). nil = sem limite.
+    public var maxItemBytes: Int? = ClipStore.defaultMaxItemBytes
 
     public let container: ModelContainer
     public var context: ModelContext { container.mainContext }
     public let search: SearchIndex
     public let blobsDir: URL
+    /// Pasta dos dados (nil em memória).
+    public let directory: URL?
 
     public static var defaultDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -24,6 +28,7 @@ public final class ClipStore {
     public init(directory: URL? = ClipStore.defaultDirectory) throws {
         let fm = FileManager.default
         let schema = Schema([ClipItem.self, Pinboard.self])
+        self.directory = directory
         if let directory {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             blobsDir = directory.appendingPathComponent("blobs", isDirectory: true)
@@ -49,7 +54,7 @@ public final class ClipStore {
     @discardableResult
     public func add(_ c: PasteboardWatcher.Capture) throws -> AddResult {
         let size = c.snapshot.imageData?.count ?? c.snapshot.string?.utf8.count ?? 0
-        guard size <= Self.maxItemBytes else { return .tooLarge }
+        if let max = maxItemBytes, size > max { return .tooLarge }
 
         let hash = c.hash
         var existing = FetchDescriptor<ClipItem>(predicate: #Predicate { $0.contentHash == hash })
@@ -123,6 +128,38 @@ public final class ClipStore {
         try search.delete(id: item.id.uuidString)
         context.delete(item)
         try context.save()
+    }
+
+    /// "Apagar histórico…": tudo, menos itens fixados em pinboards. Devolve quantos saíram.
+    @discardableResult
+    public func eraseHistory() throws -> Int {
+        let all = try context.fetch(FetchDescriptor<ClipItem>()).filter { !$0.isPinned }
+        for item in all {
+            if let url = blobURL(for: item) { try? FileManager.default.removeItem(at: url) }
+            try search.delete(id: item.id.uuidString)
+            context.delete(item)
+        }
+        try context.save()
+        return all.count
+    }
+
+    /// Quantos itens sairiam com este prazo (alerta ao diminuir o prazo).
+    public func countExpiring(_ policy: Retention, now: Date = Date()) throws -> Int {
+        guard let interval = policy.interval else { return 0 }
+        let cutoff = now.addingTimeInterval(-interval)
+        return try context.fetch(FetchDescriptor<ClipItem>(predicate: #Predicate { $0.lastUsedAt < cutoff }))
+            .filter { !$0.isPinned }.count
+    }
+
+    /// Espaço usado no disco (banco + índice + imagens).
+    public func diskUsage() -> Int64 {
+        guard let dir = directory,
+              let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let url as URL in e {
+            total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        return total
     }
 
     /// Apaga o que passou do prazo. Itens em pinboard nunca expiram. Devolve quantos saíram.

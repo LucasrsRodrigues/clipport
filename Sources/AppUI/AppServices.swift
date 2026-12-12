@@ -42,6 +42,8 @@ public final class AppServices {
 
     /// Chamado a cada item guardado (pulso do ícone).
     public var onCapture: (() -> Void)?
+    /// Algo não foi guardado (toast da tela 09d). Nunca leva o conteúdo, só o motivo e o app.
+    @ObservationIgnored public var onSkipped: ((SkipNotice) -> Void)?
     /// Item que acabou de entrar (a Pilha aberta o põe no fim).
     @ObservationIgnored public var onCapturedItem: ((ClipItem) -> Void)?
     /// Avisa que a lista mudou (item novo ou item que subiu para o topo).
@@ -66,9 +68,44 @@ public final class AppServices {
         }
     }
 
+    public enum SkipNotice: Equatable {
+        case concealed(app: String?)
+        case ignoredApp(String?)
+        case tooLarge(kind: String)
+
+        public var text: String {
+            switch self {
+            case .concealed(let app): "Não guardado: conteúdo confidencial" + (app.map { " (\($0))" } ?? "")
+            case .ignoredApp(let app): "Não guardado: \(app ?? "app") está na lista de ignorados"
+            case .tooLarge(let kind):
+                "\(kind) acima de \(UserDefaults.standard.integer(forKey: Prefs.maxItemMB)) MB não guardad\(kind == "Imagem" ? "a" : "o")"
+            }
+        }
+
+        public var symbol: String {
+            switch self {
+            case .concealed: "shield"
+            case .ignoredApp: "eye.slash"
+            case .tooLarge: "externaldrive.badge.xmark"
+            }
+        }
+    }
+
     public init(store: ClipStore) {
         self.store = store
+        Prefs.register()
         watcher = PasteboardWatcher { [weak self] e in self?.handle(e) }
+        applyPrefs()
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applyPrefs() }
+        }
+    }
+
+    /// Ajustes que mudam o comportamento da captura (salvos na hora).
+    func applyPrefs() {
+        let filter = Prefs.filter
+        if watcher.filter != filter { watcher.filter = filter }
+        store.maxItemBytes = Prefs.maxItemBytes
     }
 
     public func start() {
@@ -82,13 +119,24 @@ public final class AppServices {
     }
 
     private func handle(_ e: PasteboardWatcher.Event) {
+        let app = NSWorkspace.shared.frontmostApplication?.localizedName
+        switch e {
+        case .skipped(.concealed, _): onSkipped?(.concealed(app: app)); return
+        case .skipped(.ignoredApp, _): onSkipped?(.ignoredApp(app)); return
+        case .skipped: return
+        case .captured: break
+        }
         guard case .captured(let c) = e else { return }
         if ignoreNext {
             ignoreNext = false
             return
         }
         do {
-            try store.add(c)
+            if try store.add(c) == .tooLarge {
+                onSkipped?(.tooLarge(kind: c.kind == .image ? "Imagem" : c.kind == .file ? "Arquivo" : "Item"))
+                return
+            }
+            if Prefs.playSound { NSSound(named: "Tink")?.play() }
             refreshCount()
             onCapture?()
             if let item = try? store.item(withHash: c.hash) { onCapturedItem?(item) }
@@ -128,6 +176,13 @@ public final class AppServices {
         (try? store.recent(limit: limit)) ?? []
     }
 
+    /// "Apagar histórico…" (fixados ficam).
+    public func eraseHistory() {
+        _ = try? store.eraseHistory()
+        refreshCount()
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
     func refreshCount() {
         itemCount = (try? store.count()) ?? 0
     }
@@ -142,7 +197,7 @@ public final class AppServices {
     /// Põe o item no pasteboard e o leva para o topo ("mover para o topo", padrão ligado).
     public func copy(_ item: ClipItem, plain: Bool = false) {
         write(item, plain: plain)
-        try? store.touch(item)
+        if Prefs.moveItemToTop { try? store.touch(item) }
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
 
@@ -156,6 +211,8 @@ public final class AppServices {
     @discardableResult
     public func paste(_ item: ClipItem, plain: Bool = false) async -> Bool {
         copy(item, plain: plain)
+        // Ajustes → "Colar itens no: Área de transferência": só copia.
+        guard Prefs.pasteIntoApp else { return false }
         guard PasteSender.isTrusted else {
             requestTrustOnce()
             return false

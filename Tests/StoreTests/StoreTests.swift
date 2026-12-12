@@ -129,4 +129,24 @@ struct StoreTests {
         #expect(try s.recent(limit: 2).map(\.id) == [copy.id, item.id])
         #expect(copy.title == "Remarcada" && item.text == "Reunião às 15h")
     }
+
+    @Test func apagarHistoricoPoupaFixados() throws {
+        let s = try ClipStore(directory: nil)
+        let now = Date()
+        try s.add(capture("a", at: now.addingTimeInterval(-10 * 86_400)))
+        try s.add(capture("b", at: now))
+        let board = try s.createPinboard(name: "Trabalho", colorRaw: "blue")
+        try s.pin(try #require(try s.search("a").first), to: board)
+        #expect(try s.countExpiring(.week, now: now) == 0)
+        #expect(try s.eraseHistory() == 1)
+        #expect(try s.recent(limit: 5).map(\.text) == ["a"])
+    }
+
+    @Test func limiteDeTamanho() throws {
+        let s = try ClipStore(directory: nil)
+        s.maxItemBytes = 4
+        #expect(try s.add(capture("grande demais")) == .tooLarge)
+        s.maxItemBytes = nil
+        #expect(try s.add(capture("grande demais")) == .inserted)
+    }
 }

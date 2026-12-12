@@ -86,9 +86,10 @@ public final class StackController {
                 panel.animator().setFrame(final, display: true)
             }
             startMonitor()
-            GlobalHotKeys.shared.register(3, .pasteAll) { [weak self] in
+            if let combo = Shortcut.pasteAll.combo { GlobalHotKeys.shared.register(3, combo) { [weak self] in
                 guard let self, self.model.isOpen else { return }
                 Task { await self.model.pasteAll() }
+            }
             }
         } else if !byHotkey {
             model.openedByHotkey = false
@@ -295,7 +296,7 @@ struct StackView: View {
                         .disabled(model.isEmpty)
                 }
                 Spacer(minLength: 4)
-                if PasteSender.isTrusted { KeyCap(text: "⌃⌥⌘V") }
+                if PasteSender.isTrusted { KeyCap(text: Shortcut.pasteAll.label) }
                 Button("Colar tudo") { Task { await model.pasteAll() } }
                     .buttonStyle(ShelfButtonStyle(filled: true, accent: true))
                     .font(.system(size: 12, weight: .medium))

@@ -143,6 +143,7 @@ struct ShelfView: View {
                     .font(.system(size: 11)).foregroundStyle(Color.cp.labelSecondary)
                     .fixedSize()
             }
+            if model.services.isPaused { PausedPill(services: model.services) }
             Button { model.onOpenStack?() } label: {
                 Label("Pilha", systemImage: "square.stack.3d.up").font(.system(size: 12, weight: .medium))
             }
@@ -195,7 +196,7 @@ struct ShelfView: View {
             }
             Button("Novo pinboard…") { model.overlay = .pinboardEditor(editing: nil) }
             Divider()
-            Button("Ajustes…") {}.disabled(true)
+            Button("Ajustes…") { model.onOpenSettings?() }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.cp.labelSecondary)
                 .frame(width: 36, height: 24)
@@ -212,7 +213,7 @@ struct ShelfView: View {
             if model.items.isEmpty {
                 emptyState
             } else {
-                cardRow
+                cardRow.opacity(model.services.isPaused ? 0.55 : 1)
             }
         }
         .id(model.tab)
@@ -222,7 +223,33 @@ struct ShelfView: View {
             removal: .opacity))
     }
 
-    private var emptyState: some View {
+    @ViewBuilder private var emptyState: some View {
+        if model.isSearching && !model.query.isEmpty {
+            // 09c: termo buscado, o que a busca cobre e Limpar busca.
+            VStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 26)).foregroundStyle(Color.cp.labelTertiary)
+                Text("Nada encontrado para “\(model.query)”").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.cp.labelPrimary).lineLimit(1)
+                Text("A busca olha texto, links, nomes de arquivo e o texto das imagens.\nTente outra palavra ou limpe os filtros.")
+                    .multilineTextAlignment(.center)
+                    .font(.system(size: 11)).foregroundStyle(Color.cp.labelSecondary)
+                Button("Limpar busca") {
+                    let keep = model.selection
+                    model.clearSearch()
+                    model.filter = .init()
+                    model.selection = keep ?? model.items.first?.id
+                }
+                .buttonStyle(ShelfButtonStyle(filled: true))
+                .font(.system(size: 11, weight: .medium))
+                .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            plainEmptyState
+        }
+    }
+
+    private var plainEmptyState: some View {
         VStack(spacing: 6) {
             let pinned = model.currentPinboard != nil && !model.isSearching
             Image(systemName: model.isSearching ? "magnifyingglass" : pinned ? "pin" : "clipboard")
@@ -272,6 +299,7 @@ struct ShelfView: View {
     @ViewBuilder private var toast: some View {
         if let toast = model.toast {
             HStack(spacing: 10) {
+                if let symbol = toast.symbol { Image(systemName: symbol).font(.system(size: 12, weight: .medium)) }
                 Text(toast.text).font(.system(size: 12, weight: .medium))
                 if toast.undo {
                     Button("Desfazer") { _ = model.undoDelete() }
@@ -555,5 +583,27 @@ extension Retention {
         case .year: "1 ano"
         case .forever: "Sempre"
         }
+    }
+}
+
+/// 09b: "Captura pausada até HH:MM" + Retomar.
+struct PausedPill: View {
+    let services: AppServices
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "pause.fill").font(.system(size: 8))
+                Text(services.pausedUntil.map { "Captura pausada até \($0.formatted(date: .omitted, time: .shortened))" }
+                     ?? "Captura pausada")
+            }
+            .foregroundStyle(Color.cp.accent)
+            Button("Retomar") { services.resume() }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.cp.labelSecondary)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .padding(EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10))
+        .background(Color.cp.accentSoft, in: Capsule())
+        .fixedSize()
     }
 }

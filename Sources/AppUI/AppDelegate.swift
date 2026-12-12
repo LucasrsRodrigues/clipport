@@ -10,6 +10,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenu?
     private var shelf: ShelfController?
     private var stack: StackController?
+    private var settings: SettingsWindowController?
+    private var welcome: WelcomeWindowController?
 
     public override init() { super.init() }
 
@@ -32,18 +34,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let stack = StackController(services: services)
             self.stack = stack
             shelf.connectStack(stack)
+            let settings = SettingsWindowController(services: services)
+            self.settings = settings
+            shelf.model.onOpenSettings = { [weak settings] in settings?.show() }
             let menu = StatusMenu(services: services)
             menu.openShelf = { [weak shelf] in shelf?.show() }
             menu.openStack = { [weak stack] in stack?.open(byHotkey: true) }
+            menu.openSettings = { [weak settings] in settings?.show() }
+            menu.applyIconVisibility()
             statusMenu = menu
-
-            if !GlobalHotKeys.shared.register(1, .shelf, handler: { [weak shelf] in shelf?.toggle() }) {
-                NSLog("Clipport: ⇧⌘V já está em uso por outro app")
+            NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak menu] _ in
+                MainActor.assumeIsolated { menu?.applyIconVisibility() }
             }
-            // ⇧⌘C: com a prateleira aberta, adiciona o cartão; senão abre/fecha a Pilha.
-            GlobalHotKeys.shared.register(2, .stack) { [weak shelf, weak stack] in
-                if shelf?.addSelectedToStack() == true { return }
-                stack?.toggle()
+
+            // Item não guardado (09d): toast na prateleira, só se ela estiver aberta.
+            services.onSkipped = { [weak shelf] notice in
+                guard let shelf, shelf.isVisible else { return }
+                shelf.model.showToast(notice.text, symbol: notice.symbol, hold: .milliseconds(1600))
+            }
+
+            registerShortcuts()
+            NotificationCenter.default.addObserver(forName: Shortcut.didChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.registerShortcuts() }
+            }
+
+            // Primeira abertura (Figma 08). A captura já está ligada.
+            if !demo && WelcomeWindowController.shouldShow {
+                let w = WelcomeWindowController(services: services)
+                w.onStart = { [weak shelf] in shelf?.show() }
+                welcome = w
+                w.show()
             }
 
             if demo {
@@ -51,6 +71,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     shelf.applyDemo(args)
                     if args.contains("--stack") { stack.applyDemo(empty: args.contains("--empty")) }
+                    if args.contains("--paused") { services.pause(.oneHour) }
+                    if let i = args.firstIndex(of: "--settings"), args.indices.contains(i + 1) {
+                        shelf.hide(animated: false)
+                        settings.show(tab: SettingsView.Tab(rawValue: args[i + 1]) ?? .general)
+                    }
+                    if args.contains("--welcome") {
+                        shelf.hide(animated: false)
+                        let w = WelcomeWindowController(services: services)
+                        self.welcome = w
+                        w.show()
+                    }
+                    if args.contains("--skipped") {
+                        shelf.model.showToast(AppServices.SkipNotice.concealed(app: "Keyport").text,
+                                              symbol: "shield", hold: .seconds(30))
+                    }
                 }
             }
         } catch {
@@ -59,6 +94,24 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.informativeText = error.localizedDescription
             alert.runModal()
             NSApp.terminate(nil)
+        }
+    }
+
+    /// Atalhos globais 1 e 2 vêm dos Ajustes (o 3 só existe com a Pilha aberta).
+    private func registerShortcuts() {
+        guard let shelf, let stack else { return }
+        GlobalHotKeys.shared.unregister(1)
+        GlobalHotKeys.shared.unregister(2)
+        if let combo = Shortcut.shelf.combo,
+           !GlobalHotKeys.shared.register(1, combo, handler: { [weak shelf] in shelf?.toggle() }) {
+            NSLog("Clipport: o atalho da prateleira já está em uso por outro app")
+        }
+        // ⇧⌘C: com a prateleira aberta, adiciona o cartão; senão abre/fecha a Pilha.
+        if let combo = Shortcut.stack.combo {
+            GlobalHotKeys.shared.register(2, combo) { [weak shelf, weak stack] in
+                if shelf?.addSelectedToStack() == true { return }
+                stack?.toggle()
+            }
         }
     }
 }

@@ -26,7 +26,7 @@ public final class ShelfController: NSObject, NSWindowDelegate {
     static let saveEditor = Notification.Name("app.clipport.saveEditor")
 
     private let services: AppServices
-    private let model: ShelfModel
+    let model: ShelfModel
     private let panel: ShelfWindow
     private weak var searchField: NSTextField?
     private var hideTask: Task<Void, Never>?
@@ -109,7 +109,9 @@ public final class ShelfController: NSObject, NSWindowDelegate {
     public func show() {
         hideTask?.cancel()
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        let onCursor = UserDefaults.standard.string(forKey: Prefs.shelfScreen) != "main"
+        let screen = (onCursor ? NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } : NSScreen.screens.first)
+            ?? NSScreen.main
         guard let visible = screen?.visibleFrame else { return }
         area = visible
         model.overlay = nil
@@ -172,6 +174,12 @@ public final class ShelfController: NSObject, NSWindowDelegate {
     /// Fecha, devolve o teclado ao app da frente e manda ⌘V depois de 60 ms (Figma 01 [3]).
     /// Sem a permissão de Acessibilidade: copia e avisa, sem fechar.
     private func paste(_ item: ClipItem, plain: Bool) {
+        // Ajustes → "Colar itens no: Área de transferência": só copia e fecha.
+        guard Prefs.pasteIntoApp else {
+            services.copy(item, plain: plain)
+            hide(animated: true)
+            return
+        }
         guard PasteSender.isTrusted else {
             services.copy(item, plain: plain)
             model.showToast("Copiado — cole com ⌘V")
@@ -267,6 +275,12 @@ public final class ShelfController: NSObject, NSWindowDelegate {
             if let item = model.selectedItem { model.copy(item) }
         case kVK_ANSI_Z where cmd && !shift:
             if !model.undoDelete() { return false }
+        case kVK_ANSI_T where cmd:
+            // ⌘T pausa (até eu retomar) ou retoma a captura.
+            if services.isPaused { services.resume() } else { services.pause(.untilResumed) }
+        case kVK_ANSI_Comma where cmd:
+            hide(animated: false)
+            model.onOpenSettings?()
         case kVK_ANSI_G where cmd:
             // Limpa a busca e mostra o item no histórico, com a seleção nele.
             let keep = model.selection
@@ -274,7 +288,7 @@ public final class ShelfController: NSObject, NSWindowDelegate {
             model.clearSearch()
             model.selection = keep
         default:
-            if cmd, let i = Self.digitKeys[e.keyCode] {
+            if mods.subtracting(.shift) == Prefs.quickModifier, let i = Self.digitKeys[e.keyCode] {
                 model.paste(index: i, plain: shift)
                 return true
             }

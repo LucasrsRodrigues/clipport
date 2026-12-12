@@ -32,7 +32,7 @@ Paste (pasteapp.io), com visual próprio. Regras de comportamento herdadas do pr
 | 2 Captura e prateleira | Tipos, cartões, prateleira ⇧⌘V, colar ↩/⇧↩/⌘1–9, retenção | ✅ 09 dez 2026: painel não ativante na borda de baixo, 6 cartões do Figma (claro/escuro), busca FTS ao digitar, ← → ⌘↑ ⌘↓ ↩ ⇧↩ ⌘1–9 esc, arrastar para outro app, retenção no menu “…”; `--demo` abre o histórico de exemplo do Figma |
 | 3 Organizar | Busca + tokens de filtro, pinboards, menu de contexto, Quick Look, editar/renomear | ✅ 09 dez 2026: fichas de filtro (popover e tipo:/app:/pin:/data: + Tab), abas de pinboard (⌘← ⌘→, ⇧⌘N, arrastar cartão para fixar, arrastar aba para reordenar), item em vários pinboards, menu de contexto da tela 03, Quick Look (Espaço), editar ⌘E (item novo no topo), renomear ⌘R, excluir ⌘⌫ com ⌘Z por 10 s. OCR, girar e Ferramentas de Escrita ficam para a v1 |
 | 4 Pilha | Painel, ⌘V em sequência, colar tudo, inverter, texto simples | ✅ 09 dez 2026: painel no canto superior direito (⇧⌘C, botão na prateleira, “Adicionar à Pilha”), cópias entram no fim, ⌘V noutro app cola o próximo (monitor global, exige Acessibilidade; sem ela, botão Próximo), colados ficam 3 s, colar tudo ⌃⌥⌘V (só com a Pilha aberta), inverter, texto simples, arrastar para reordenar. Seleção múltipla de cartões (⇧← →) ficou de fora |
-| 5 Ajustes e polimento | Ajustes, primeira abertura, estados, release v1.0.0 | |
+| 5 Ajustes e v1.0.0 | Ajustes, primeira abertura, estados, release | ✅ 09 dez 2026: Ajustes (Geral, Atalhos com gravador, Privacidade com apps ignorados, Avançado), boas-vindas com status da Acessibilidade ao vivo, captura pausada (pílula + cartões a 55 %), sem resultados com Limpar busca, toast de item ignorado (confidencial, app ignorado, tamanho), apagar histórico, limite de tamanho, colar só na área de transferência, ⌘T, scripts/release.sh e README. Atalhos da prateleira ficaram fixos |
 | v1 | OCR, girar imagem, Writing Tools, App Intents/Spotlight, prévia de links | |
 
 ## Camadas
@@ -44,7 +44,7 @@ Já existem: `ClipCore` (watcher, tipos, hash, privacidade), `Search`, `Paste`, 
 
 ```bash
 ./build.sh && open build.noindex/Build/Products/Debug/Clipport.app   # assina com o certificado local
-swift test                                                          # 28 testes
+swift test                                                          # 30 testes
 open build.noindex/Build/Products/Debug/Clipport.app --args --demo --appearance dark   # histórico do Figma, em memória
 ```
 

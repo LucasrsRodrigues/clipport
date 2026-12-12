@@ -16,6 +16,8 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
     public var openShelf: (() -> Void)?
     /// "Abrir Pilha" (⇧⌘C).
     public var openStack: (() -> Void)?
+    /// "Ajustes…" (⌘,).
+    public var openSettings: (() -> Void)?
 
     public init(services: AppServices) {
         self.services = services
@@ -122,8 +124,7 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(ignore)
 
         menu.addItem(.separator())
-        // Ajustes completos na Onda 5.
-        menu.addItem(action("Ajustes…", symbol: "gearshape", key: ",", mods: [.command], enabled: false))
+        menu.addItem(action("Ajustes…", symbol: "gearshape", selector: #selector(settings), key: ",", mods: [.command]))
         menu.addItem(action("Sobre o Clipport", symbol: nil, selector: #selector(about)))
         menu.addItem(action("Sair do Clipport", symbol: nil, selector: #selector(quit), key: "q", mods: [.command]))
     }
@@ -185,6 +186,13 @@ public final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func resume() { services.resume() }
     @objc private func toggleIgnoreNext() { services.ignoreNext.toggle() }
+
+    @objc private func settings() { openSettings?() }
+
+    /// Ajustes → "Mostrar ícone na barra de menu".
+    public func applyIconVisibility() {
+        item.isVisible = UserDefaults.standard.bool(forKey: Prefs.showMenuBarIcon)
+    }
 
     @objc private func about() {
         NSApp.activate()
