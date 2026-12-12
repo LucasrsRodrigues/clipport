@@ -7,7 +7,7 @@ import SwiftData
 /// para a busca. Pasta padrão: ~/Library/Application Support/Clipport.
 @MainActor
 public final class ClipStore {
-    /// Limite por item (sugestão do Figma, ainda em aberto na página 01). Acima disso o item não entra.
+    /// Limite por item (50 MB por padrão, ajustável em Ajustes). Acima disso o item não entra.
     public static let defaultMaxItemBytes = 50 * 1024 * 1024
     /// Itens maiores não entram (Ajustes → Geral). nil = sem limite.
     public var maxItemBytes: Int? = ClipStore.defaultMaxItemBytes
